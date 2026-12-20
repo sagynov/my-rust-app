@@ -50,7 +50,8 @@ cd frontend && npm run dev # Vite; /api проксируется на localhost:
 
 Docker: `docker build -t myapp .`. Отдельная Node-стадия собирает `frontend/dist`, он
 кладётся в `/app/static` (`STATIC_DIR`). В образе четыре бинаря; по умолчанию запускается `myapp`,
-другой бинарь — так: `docker run myapp worker`.
+другой бинарь — так: `docker run myapp worker`. Стадия `runtime` — те же бинари без
+фронтенда (`docker build --target runtime`); из неё собираются worker, bot и cleanup.
 
 Coolify: `docker-compose.yml` (build pack «Docker Compose») поднимает api, worker, bot и
 cleanup. Postgres и Redis в compose не входят — они запущены на сервере отдельно.

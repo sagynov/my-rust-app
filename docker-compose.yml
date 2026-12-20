@@ -6,12 +6,15 @@
 # TELOXIDE_TOKEN и ADMIN_CHAT_ID нужно заполнить в UI.
 #
 # Все четыре сервиса собираются из одного Dockerfile: после первой сборки
-# остальные берутся из кеша слоёв.
+# остальные берутся из кеша слоёв. worker, bot и cleanup собираются до стадии
+# runtime — без фронтенда (Node-стадия для них не запускается).
 # YAML-якоря (&, *, <<) не используются: Coolify их не понимает.
 
 services:
   api:
-    build: .
+    build:
+      context: .
+      target: api
     restart: unless-stopped
     command: ["myapp"]
     environment:
@@ -22,7 +25,9 @@ services:
       - BIND_ADDR=0.0.0.0:3000
 
   worker:
-    build: .
+    build:
+      context: .
+      target: runtime
     restart: unless-stopped
     command: ["worker"]
     environment:
@@ -31,7 +36,9 @@ services:
       - ADMIN_CHAT_ID=${ADMIN_CHAT_ID:?}
 
   bot:
-    build: .
+    build:
+      context: .
+      target: runtime
     restart: unless-stopped
     command: ["bot"]
     environment:
@@ -43,7 +50,9 @@ services:
       - api
 
   cleanup:
-    build: .
+    build:
+      context: .
+      target: runtime
     restart: unless-stopped
     command: ["cleanup"]
     environment:
