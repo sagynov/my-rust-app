@@ -1,0 +1,51 @@
+# Деплой в Coolify (build pack "Docker Compose").
+# Postgres и Redis уже запущены на сервере отдельно: DATABASE_URL и REDIS_URL
+# задаются в UI. Порты наружу не публикуются: домен для API задаётся через
+# SERVICE_FQDN_API_3000, трафик проксирует Coolify. JWT_SECRET Coolify генерирует сам;
+# TELOXIDE_TOKEN и ADMIN_CHAT_ID нужно заполнить в UI.
+#
+# Все четыре сервиса собираются из одного Dockerfile: после первой сборки
+# остальные берутся из кеша слоёв.
+# YAML-якоря (&, *, <<) не используются: Coolify их не понимает.
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    command: ["myapp"]
+    environment:
+      - SERVICE_FQDN_API_3000
+      - DATABASE_URL=${DATABASE_URL:?}
+      - REDIS_URL=${REDIS_URL:?}
+      - JWT_SECRET=${SERVICE_PASSWORD_64_JWT}
+      - BIND_ADDR=0.0.0.0:3000
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["worker"]
+    environment:
+      - REDIS_URL=${REDIS_URL:?}
+      - TELOXIDE_TOKEN=${TELOXIDE_TOKEN:?}
+      - ADMIN_CHAT_ID=${ADMIN_CHAT_ID:?}
+
+  bot:
+    build: .
+    restart: unless-stopped
+    command: ["bot"]
+    environment:
+      - DATABASE_URL=${DATABASE_URL:?}
+      - TELOXIDE_TOKEN=${TELOXIDE_TOKEN:?}
+      - ADMIN_CHAT_ID=${ADMIN_CHAT_ID:?}
+    depends_on:
+      # схему БД создаёт api при старте
+      - api
+
+  cleanup:
+    build: .
+    restart: unless-stopped
+    command: ["cleanup"]
+    environment:
+      - DATABASE_URL=${DATABASE_URL:?}
+    depends_on:
+      - api

@@ -45,8 +45,14 @@ cargo run --bin bot        # Telegram-бот
 `BIND_ADDR` (необязательна). Для `worker` и `bot`: `TELOXIDE_TOKEN` (токен от BotFather)
 и `ADMIN_CHAT_ID` (чат админа); `bot` также нужен `DATABASE_URL`.
 
-Docker: `docker build -t myapp .`. В образе три бинаря; по умолчанию запускается `myapp`,
+Docker: `docker build -t myapp .`. В образе четыре бинаря; по умолчанию запускается `myapp`,
 другой бинарь — так: `docker run myapp worker`.
+
+Coolify: `docker-compose.yml` (build pack «Docker Compose») поднимает api, worker, bot и
+cleanup. Postgres и Redis в compose не входят — они запущены на сервере отдельно.
+Домен API задаётся в UI (`SERVICE_FQDN_API_3000`), `JWT_SECRET` Coolify генерирует сам;
+вручную заполнить `DATABASE_URL`, `REDIS_URL`, `TELOXIDE_TOKEN` и `ADMIN_CHAT_ID`.
+YAML-якоря (`&`, `*`, `<<`) в compose не использовать: Coolify их не понимает.
 
 ## API
 
