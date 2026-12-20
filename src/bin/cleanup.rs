@@ -23,9 +23,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let schedule = Schedule::from_str("0 0 * * * *")?;
 
     let worker = WorkerBuilder::new("cleanup-worker")
-      .backend(CronScheduler::new(schedule))
-      .data(db)
-      .build(cleanup);
+        .backend(CronScheduler::new(schedule))
+        .data(db)
+        .build(cleanup);
 
     if let Err(e) = worker.run().await {
         eprintln!("worker error: {e:?}");

@@ -1,8 +1,5 @@
+pub mod api;
 pub mod entity;
+pub mod jobs;
 
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WelcomeJob {
-    pub user_id: i32,
-}
+pub use jobs::WelcomeJob;
