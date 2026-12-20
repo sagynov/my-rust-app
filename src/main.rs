@@ -1,7 +1,7 @@
-mod entity;
+use myapp::entity::{todo, user};
+use myapp::WelcomeJob;
 
-use axum::{extract::{Path, Query, State, FromRequestParts}, http::{StatusCode, header, request::Parts}, routing::{delete, get, post}, Json, Router};
-use entity::{todo, user};
+use axum::{extract::{Path, Query, State, FromRequestParts, Extension}, http::{StatusCode, header, request::Parts}, routing::{delete, get, post}, Json, Router};
 use sea_orm::{
     ColumnTrait, QueryFilter,
     ActiveModelTrait, ActiveValue::Set, Database, DatabaseConnection, DbErr, EntityTrait,
@@ -14,6 +14,12 @@ use argon2::{
     Argon2,
 };
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
+use apalis_redis::RedisStorage;
+use std::sync::Arc;
+use tokio::sync::Mutex;
+use apalis::prelude::TaskSink;
+
+type Queue = Arc<Mutex<RedisStorage<WelcomeJob>>>;
 
 #[derive(Deserialize)]
 struct NewUser {
@@ -92,13 +98,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // создаёт таблицы по сущностям; "myapp" — имя вашего пакета
     db.get_schema_registry("myapp::entity::*").sync(&db).await?;
 
+    let conn = apalis_redis::connect(std::env::var("REDIS_URL")?).await?;
+    let queue: Queue = Arc::new(Mutex::new(RedisStorage::new(conn))); 
+
     let app = Router::new()
         .route("/register", post(create_user))
         .route("/login", post(login))
         .route("/users", get(list_users))
         .route("/todos", get(list).post(create))
         .route("/todos/{id}", delete(remove).put(update))
-        .with_state(db);
+        .with_state(db)
+        .layer(Extension(queue));
 
     let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
@@ -109,6 +119,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn create_user(
     State(db): State<DatabaseConnection>,
+    Extension(queue): Extension<Queue>,
     Json(new): Json<NewUser>,
 ) -> Result<(StatusCode, Json<user::Model>), StatusCode> {
     let hash = Argon2::default()
@@ -119,15 +130,25 @@ async fn create_user(
     })?
     .to_string();
 
-    user::ActiveModel {
+    let created = user::ActiveModel {
         name: Set(new.name),
         password_hash: Set(Some(hash)),
         ..Default::default()
     }
     .insert(&db)
     .await
-    .map(|m| (StatusCode::CREATED, Json(m)))
-    .map_err(internal)
+    .map_err(internal)?;
+
+    if let Err(e) = queue
+        .lock()
+        .await
+        .push(WelcomeJob { user_id: created.id })
+        .await
+    {
+        eprintln!("queue error: {e:?}");
+    }
+
+    Ok((StatusCode::CREATED, Json(created)))
 }
 
 async fn login(
