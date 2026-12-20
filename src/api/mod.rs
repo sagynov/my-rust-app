@@ -29,14 +29,16 @@ pub struct AppState {
     pub jwt_secret: Arc<str>,
 }
 
+/// Все маршруты API под префиксом `/api`: корень остаётся за статикой фронтенда.
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let api = Router::new()
         .route("/register", post(auth::register))
         .route("/login", post(auth::login))
         .route("/users", get(users::list))
         .route("/todos", get(todos::list).post(todos::create))
-        .route("/todos/{id}", put(todos::update).delete(todos::remove))
-        .with_state(state)
+        .route("/todos/{id}", put(todos::update).delete(todos::remove));
+
+    Router::new().nest("/api", api).with_state(state)
 }
 
 /// Логирует ошибку БД и превращает её в 500.

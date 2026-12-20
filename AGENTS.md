@@ -28,6 +28,7 @@ src/
     worker.rs      бинарь `worker`: WelcomeJob из Redis → сообщение админу в Telegram
     bot.rs         бинарь `bot`: Telegram-команды /users, /delete <id>
     cleanup.rs     бинарь `cleanup`: cron раз в час удаляет todo с done = true
+frontend/          фронтенд: Alpine.js + Vite, ходит в API по относительному `/api`
 ```
 
 ## Запуск
@@ -39,22 +40,29 @@ cargo run                  # API на BIND_ADDR (по умолчанию 127.0.0
 cargo run --bin worker     # обработчик очереди
 cargo run --bin cleanup    # cron-очистка
 cargo run --bin bot        # Telegram-бот
+cd frontend && npm run dev # Vite; /api проксируется на localhost:3000
 ```
 
 Переменные окружения: `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET` (обязательны для API),
-`BIND_ADDR` (необязательна). Для `worker` и `bot`: `TELOXIDE_TOKEN` (токен от BotFather)
+`BIND_ADDR` и `STATIC_DIR` (необязательны). Если задан `STATIC_DIR`, API раздаёт из этой
+папки статику на всех путях вне `/api`. Для `worker` и `bot`: `TELOXIDE_TOKEN` (токен от BotFather)
 и `ADMIN_CHAT_ID` (чат админа); `bot` также нужен `DATABASE_URL`.
 
-Docker: `docker build -t myapp .`. В образе четыре бинаря; по умолчанию запускается `myapp`,
+Docker: `docker build -t myapp .`. Отдельная Node-стадия собирает `frontend/dist`, он
+кладётся в `/app/static` (`STATIC_DIR`). В образе четыре бинаря; по умолчанию запускается `myapp`,
 другой бинарь — так: `docker run myapp worker`.
 
 Coolify: `docker-compose.yml` (build pack «Docker Compose») поднимает api, worker, bot и
 cleanup. Postgres и Redis в compose не входят — они запущены на сервере отдельно.
 Домен API задаётся в UI (`SERVICE_FQDN_API_3000`), `JWT_SECRET` Coolify генерирует сам;
 вручную заполнить `DATABASE_URL`, `REDIS_URL`, `TELOXIDE_TOKEN` и `ADMIN_CHAT_ID`.
+Фронтенд и API живут на одном домене, поэтому CORS не нужен и не настроен.
 YAML-якоря (`&`, `*`, `<<`) в compose не использовать: Coolify их не понимает.
 
 ## API
+
+Все маршруты смонтированы под `/api` (`Router::nest` в `api::router`): в таблице
+пути без префикса, реальный путь — `/api/register` и т. д.
 
 | Метод  | Путь          | Auth   | Описание                                   |
 |--------|---------------|--------|--------------------------------------------|

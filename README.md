@@ -32,6 +32,7 @@ src/
     worker.rs    обработчик очереди: уведомление админу о регистрации
     bot.rs       Telegram-бот: /users, /delete <id>
     cleanup.rs   cron раз в час удаляет выполненные todo
+frontend/        фронтенд на Alpine.js + Vite
 ```
 
 ## Запуск
@@ -44,6 +45,7 @@ cargo run                  # API на 127.0.0.1:3000
 cargo run --bin worker     # обработчик очереди
 cargo run --bin cleanup    # cron-очистка
 cargo run --bin bot        # Telegram-бот
+cd frontend && npm install && npm run dev   # фронтенд, /api проксируется на :3000
 ```
 
 Переменные окружения:
@@ -54,6 +56,7 @@ cargo run --bin bot        # Telegram-бот
 | `REDIS_URL`      | Redis (API, worker)                        |
 | `JWT_SECRET`     | подпись JWT (API)                          |
 | `BIND_ADDR`      | адрес сервера, по умолчанию `127.0.0.1:3000` |
+| `STATIC_DIR`     | папка со сборкой фронтенда (в Docker задана) |
 | `TELOXIDE_TOKEN` | токен бота от BotFather (worker, bot)      |
 | `ADMIN_CHAT_ID`  | чат администратора (worker, bot)           |
 
@@ -71,6 +74,9 @@ docker run myapp worker    # любой другой бинарь
 
 ## API
 
+Все пути — под префиксом `/api` (например, `POST /api/register`). Остальные пути
+отдают собранный фронтенд, если задан `STATIC_DIR`.
+
 | Метод  | Путь          | Auth   | Описание                          |
 |--------|---------------|--------|-----------------------------------|
 | POST   | `/register`   | —      | `{name, password}` → пользователь |
@@ -84,13 +90,13 @@ docker run myapp worker    # любой другой бинарь
 Пример:
 
 ```sh
-curl -X POST localhost:3000/register -H 'Content-Type: application/json' \
+curl -X POST localhost:3000/api/register -H 'Content-Type: application/json' \
   -d '{"name":"alice","password":"secret"}'
 
-TOKEN=$(curl -s -X POST localhost:3000/login -H 'Content-Type: application/json' \
+TOKEN=$(curl -s -X POST localhost:3000/api/login -H 'Content-Type: application/json' \
   -d '{"name":"alice","password":"secret"}' | jq -r .token)
 
-curl -X POST localhost:3000/todos -H "Authorization: Bearer $TOKEN" \
+curl -X POST localhost:3000/api/todos -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"title":"выучить Rust"}'
 ```
 

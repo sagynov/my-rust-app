@@ -18,3 +18,4 @@ sea-orm = { version = "2", features = ["sqlx-postgres", "runtime-tokio-rustls", 
 serde = { version = "1.0.230", features = ["derive"] }
 teloxide = { version = "0.17", default-features = false, features = ["macros", "rustls", "ctrlc_handler"] }
 tokio = { version = "1.54.2", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["fs"] }

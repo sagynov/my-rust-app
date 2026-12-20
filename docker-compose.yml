@@ -1,7 +1,8 @@
 # Деплой в Coolify (build pack "Docker Compose").
 # Postgres и Redis уже запущены на сервере отдельно: DATABASE_URL и REDIS_URL
 # задаются в UI. Порты наружу не публикуются: домен для API задаётся через
-# SERVICE_FQDN_API_3000, трафик проксирует Coolify. JWT_SECRET Coolify генерирует сам;
+# SERVICE_FQDN_API_3000, трафик проксирует Coolify. Сервис api отдаёт и
+# собранный фронтенд (STATIC_DIR задан в Dockerfile), и API под /api. JWT_SECRET Coolify генерирует сам;
 # TELOXIDE_TOKEN и ADMIN_CHAT_ID нужно заполнить в UI.
 #
 # Все четыре сервиса собираются из одного Dockerfile: после первой сборки
