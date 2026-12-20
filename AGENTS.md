@@ -8,7 +8,7 @@ Todo-API на Rust (edition 2024): пользователи, JWT-аутенти�
 фоновые задачи через Redis и cron-очистка.
 
 Стек: **axum 0.8** · **SeaORM 2** (Postgres) · **apalis 1.5** (Redis-очередь и cron) ·
-**argon2** (хеши паролей) · **jsonwebtoken** · **tokio**.
+**argon2** (хеши паролей) · **jsonwebtoken** · **teloxide 0.17** (Telegram-бот) · **tokio**.
 
 ## Структура
 
@@ -23,8 +23,10 @@ src/
     todos.rs       /todos CRUD, проверка владельца find_owned()
   entity/          модели SeaORM (todo, user)
   jobs.rs          типы задач очереди (WelcomeJob)
+  telegram.rs      admin_chat_id() — общий для worker и bot
   bin/
-    worker.rs      бинарь `worker`: обрабатывает WelcomeJob из Redis
+    worker.rs      бинарь `worker`: WelcomeJob из Redis → сообщение админу в Telegram
+    bot.rs         бинарь `bot`: Telegram-команды /users, /delete <id>
     cleanup.rs     бинарь `cleanup`: cron раз в час удаляет todo с done = true
 ```
 
@@ -36,10 +38,12 @@ src/
 cargo run                  # API на BIND_ADDR (по умолчанию 127.0.0.1:3000)
 cargo run --bin worker     # обработчик очереди
 cargo run --bin cleanup    # cron-очистка
+cargo run --bin bot        # Telegram-бот
 ```
 
 Переменные окружения: `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET` (обязательны для API),
-`BIND_ADDR` (необязательна).
+`BIND_ADDR` (необязательна). Для `worker` и `bot`: `TELOXIDE_TOKEN` (токен от BotFather)
+и `ADMIN_CHAT_ID` (чат админа); `bot` также нужен `DATABASE_URL`.
 
 Docker: `docker build -t myapp .`. В образе три бинаря; по умолчанию запускается `myapp`,
 другой бинарь — так: `docker run myapp worker`.
@@ -55,6 +59,18 @@ Docker: `docker build -t myapp .`. В образе три бинаря; по у�
 | POST   | `/todos`      | Bearer | `{title}` → созданный todo                 |
 | PUT    | `/todos/{id}` | Bearer | `{title?, done?}`; только владелец         |
 | DELETE | `/todos/{id}` | Bearer | только владелец                            |
+
+## Telegram-бот
+
+Бот отвечает только в чате `ADMIN_CHAT_ID`, сообщения из других чатов игнорирует.
+
+| Команда        | Описание                                            |
+|----------------|-----------------------------------------------------|
+| `/users`       | список пользователей (`id — name`)                  |
+| `/delete <id>` | удаляет пользователя и его todo в одной транзакции  |
+| `/help`        | список команд                                       |
+
+Уведомление о регистрации шлёт `worker`, а не API: падение Telegram не влияет на запрос.
 
 ## Схема БД
 
@@ -99,4 +115,4 @@ cargo build --all-targets
 - Повторная регистрация с тем же `name` возвращает 500, а не 409.
 - `GET /users` и `GET /todos` открыты без аутентификации.
 - Логи пишутся через `println!`/`eprintln!`. Кандидат на замену: `tracing`.
-- `worker` пока только печатает сообщение в лог, реальной отправки нет.
+- При ошибке отправки в Telegram `worker` возвращает ошибку; повторы — по политике apalis.

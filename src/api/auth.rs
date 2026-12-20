@@ -97,6 +97,7 @@ pub async fn register(
         .await
         .push(WelcomeJob {
             user_id: created.id,
+            name: created.name.clone(),
         })
         .await
     {
